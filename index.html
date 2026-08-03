@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading-Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; background: #f4f6fa;
+       color: #1a2233; padding: 14px; max-width: 1080px; margin: 0 auto; font-size: 15px; }
+h1 { font-size: 1.35em; margin: 4px 0 2px; }
+h2 { font-size: 1.05em; margin: 0 0 10px; color: #26314a; }
+.sub { color: #6b7688; font-size: .85em; }
+.card { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px;
+        padding: 16px; margin: 14px 0; box-shadow: 0 1px 3px rgba(20,30,60,.05); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 10px; }
+.kpi { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; padding: 12px 14px; }
+.kpi .l { color: #6b7688; font-size: .74em; text-transform: uppercase; letter-spacing: .04em; }
+.kpi .v { font-size: 1.35em; font-weight: 700; margin-top: 2px; }
+.pos { color: #0a8a4a; } .neg { color: #d33; } .mut { color: #6b7688; }
+.bar { background: #e9edf4; border-radius: 8px; height: 14px; overflow: hidden; margin-top: 6px; }
+.bar > div { background: linear-gradient(90deg,#2563eb,#0a8a4a); height: 100%; border-radius: 8px;
+             min-width: 2px; transition: width .4s; }
+table { border-collapse: collapse; width: 100%; font-size: .88em; }
+th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #edf0f6; white-space: nowrap; }
+th { color: #6b7688; font-weight: 600; font-size: .92em; }
+td:first-child, th:first-child { text-align: left; }
+.tbl-wrap { overflow-x: auto; }
+input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid #cdd6e4;
+        border-radius: 8px; width: 100%; background: #fbfcfe; }
+input:focus { outline: 2px solid #2563eb33; border-color: #2563eb; }
+label { font-size: .78em; color: #4a5568; font-weight: 600; display: block; margin-bottom: 3px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 10px; }
+button { font: inherit; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; font-weight: 600; }
+.b-pri { background: #2563eb; color: #fff; }
+.b-sec { background: #e9edf4; color: #26314a; }
+.b-min { background: none; padding: 3px 7px; font-size: .95em; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: .78em; font-weight: 700; }
+.t-open { background: #dbeafe; color: #1d4ed8; }
+.t-win { background: #d6f5e3; color: #067647; }
+.t-loss { background: #fde3e3; color: #b91c1c; }
+.hint { background: #f2f6ff; border-left: 3px solid #2563eb; padding: 9px 12px;
+        border-radius: 6px; font-size: .84em; color: #3a4a68; margin-top: 10px; }
+.warn { background: #fff8e6; border-left-color: #d97706; }
+.row-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+textarea { font-family: monospace; font-size: .8em; min-height: 90px; }
+@media (max-width: 600px) { body { padding: 8px; } th, td { padding: 6px 5px; } }
+</style>
+</head>
+<body>
+<h1>📈 Trading-Dashboard</h1>
+<p class="sub">Daten werden auf <b>diesem Gerät</b> gespeichert. Für Handy ⇄ PC: unten „Export/Import" nutzen. Kein Anlagerat – dein Journal, deine Entscheidungen.</p>
+
+<div class="kpis" style="margin-top:12px">
+  <div class="kpi"><div class="l">Aktuelles Kapital</div><div class="v" id="kCap">–</div></div>
+  <div class="kpi"><div class="l">Realisierte P&L</div><div class="v" id="kPnl">–</div></div>
+  <div class="kpi"><div class="l">Offene Positionen (unrealisiert)</div><div class="v" id="kUnreal">–</div></div>
+  <div class="kpi"><div class="l">Trefferquote</div><div class="v" id="kWin">–</div></div>
+  <div class="kpi"><div class="l">Profit-Faktor</div><div class="v" id="kPf">–</div></div>
+  <div class="kpi"><div class="l">Summe R</div><div class="v" id="kR">–</div></div>
+  <div class="kpi"><div class="l">Max. Drawdown</div><div class="v" id="kDd">–</div></div>
+  <div class="kpi"><div class="l">Trades (gewonnen/gesamt)</div><div class="v" id="kN">–</div></div>
+</div>
+
+<div class="card">
+  <h2>🎯 Weg zum Ziel: <span id="goalTxt"></span></h2>
+  <div class="bar"><div id="goalBar" style="width:2%"></div></div>
+  <div class="sub" style="margin-top:5px" id="goalSub"></div>
+</div>
+
+<div class="card">
+  <h2 id="formTitle">➕ Position eintragen</h2>
+  <div class="grid">
+    <div><label>Ticker *</label><input id="fTicker" placeholder="NVDA"></div>
+    <div><label>ISIN</label><input id="fIsin" placeholder="US67066G1040"></div>
+    <div><label>Kauf-Datum *</label><input id="fBuyDate" type="date"></div>
+    <div><label>Stück *</label><input id="fShares" type="number" step="any" min="0"></div>
+    <div><label>Kaufkurs € *</label><input id="fBuyPrice" type="number" step="any" min="0"></div>
+    <div><label>Gebühren € (ges.)</label><input id="fFees" type="number" step="any" value="2"></div>
+    <div><label>Stop-Loss €</label><input id="fStop" type="number" step="any" min="0"></div>
+    <div><label>Scanner-Score</label><input id="fScore" type="number" min="0" max="100"></div>
+    <div><label>Aktueller Kurs € (für offene Pos.)</label><input id="fCur" type="number" step="any" min="0"></div>
+    <div><label>Verkauf-Datum</label><input id="fSellDate" type="date"></div>
+    <div><label>Verkaufskurs €</label><input id="fSellPrice" type="number" step="any" min="0"></div>
+    <div><label>Notiz / Setup</label><input id="fNotes" placeholder="⚡ Earnings-Beat, RVOL 3×"></div>
+  </div>
+  <div class="row-btns">
+    <button class="b-pri" onclick="saveTrade()" id="saveBtn">Speichern</button>
+    <button class="b-sec" onclick="resetForm()">Leeren</button>
+  </div>
+  <div class="hint">Offene Position = Verkaufsfelder leer lassen. Zum Schließen später ✏️ drücken, Verkaufsdatum + -kurs eintragen, speichern. „Aktueller Kurs" kannst du jederzeit per ✏️ aktualisieren, um die unrealisierte P&L zu sehen.</div>
+</div>
+
+<div class="card">
+  <h2>📂 Offene Positionen</h2>
+  <div class="tbl-wrap"><table id="tOpen"></table></div>
+</div>
+
+<div class="card">
+  <h2>✅ Abgeschlossene Trades</h2>
+  <div class="tbl-wrap"><table id="tClosed"></table></div>
+</div>
+
+<div class="card">
+  <h2>📊 Equity-Kurve</h2>
+  <div style="height:260px"><canvas id="chart"></canvas></div>
+</div>
+
+<div class="card">
+  <h2>🧮 Positionsgrößen-Rechner</h2>
+  <div class="grid">
+    <div><label>Einstiegskurs €</label><input id="cEntry" type="number" step="any" oninput="calc()"></div>
+    <div><label>Stop-Loss €</label><input id="cStop" type="number" step="any" oninput="calc()"></div>
+    <div><label>Gebühren €</label><input id="cFees" type="number" step="any" value="2" oninput="calc()"></div>
+  </div>
+  <div id="cOut" class="hint" style="margin-top:12px">Einstieg + Stop eingeben …</div>
+</div>
+
+<div class="card">
+  <h2>⚙️ Einstellungen</h2>
+  <div class="grid">
+    <div><label>Startkapital €</label><input id="sStart" type="number" step="any" onchange="saveSettings()"></div>
+    <div><label>Risiko pro Trade %</label><input id="sRisk" type="number" step="any" onchange="saveSettings()"></div>
+    <div><label>Ziel €</label><input id="sGoal" type="number" step="any" onchange="saveSettings()"></div>
+  </div>
+  <h2 style="margin-top:18px">💾 Export / Import (Handy ⇄ PC)</h2>
+  <div class="row-btns">
+    <button class="b-sec" onclick="doExport()">Daten anzeigen (kopieren)</button>
+    <button class="b-sec" onclick="doImport()">Eingefügte Daten importieren</button>
+  </div>
+  <textarea id="io" placeholder='Zum Übertragen: hier erscheint dein Datenpaket – kopieren, auf dem anderen Gerät einfügen und „importieren" drücken.'></textarea>
+  <div class="hint warn">Die Daten liegen nur in dieser App auf diesem Gerät. Regelmäßig exportieren = dein Backup.</div>
+</div>
+
+<script>
+const KEY = 'stockpulse-dashboard-v1';
+let editingId = null;
+let chart = null;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || defaults(); }
+  catch (e) { return defaults(); }
+}
+function defaults() { return { settings: { start: 2500, risk: 1, goal: 100000 }, trades: [] }; }
+function persist(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+
+const eur = v => v == null || isNaN(v) ? '–' :
+  v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const pct = v => v == null || isNaN(v) ? '–' : (v * 100).toFixed(1).replace('.', ',') + ' %';
+const num = id => { const x = parseFloat(document.getElementById(id).value); return isNaN(x) ? null : x; };
+const val = id => document.getElementById(id).value.trim();
+
+function metrics(t) {
+  const cost = t.shares * t.buyPrice + (t.fees || 0);
+  const closed = t.sellDate && t.sellPrice != null;
+  const pnl = closed ? t.shares * t.sellPrice - cost : null;
+  const riskEur = t.stop != null ? t.shares * (t.buyPrice - t.stop) : null;
+  return {
+    cost, closed, pnl,
+    pnlPct: closed ? pnl / cost : null,
+    r: closed && riskEur > 0 ? pnl / riskEur : null,
+    unreal: !closed && t.curPrice != null ? t.shares * (t.curPrice - t.buyPrice) : null,
+    days: closed ? Math.round((new Date(t.sellDate) - new Date(t.buyDate)) / 864e5) :
+          Math.round((Date.now() - new Date(t.buyDate)) / 864e5),
+  };
+}
+
+function render() {
+  const d = load();
+  const s = d.settings;
+  document.getElementById('sStart').value = s.start;
+  document.getElementById('sRisk').value = s.risk;
+  document.getElementById('sGoal').value = s.goal;
+
+  const closed = d.trades.filter(t => metrics(t).closed)
+    .sort((a, b) => a.sellDate.localeCompare(b.sellDate));
+  const open = d.trades.filter(t => !metrics(t).closed);
+
+  const realized = closed.reduce((a, t) => a + metrics(t).pnl, 0);
+  const capital = s.start + realized;
+  const unreal = open.reduce((a, t) => a + (metrics(t).unreal || 0), 0);
+  const wins = closed.filter(t => metrics(t).pnl > 0);
+  const losses = closed.filter(t => metrics(t).pnl <= 0);
+  const sumWin = wins.reduce((a, t) => a + metrics(t).pnl, 0);
+  const sumLoss = -losses.reduce((a, t) => a + metrics(t).pnl, 0);
+  const sumR = closed.reduce((a, t) => a + (metrics(t).r || 0), 0);
+
+  let eq = s.start, peak = s.start, maxDd = 0;
+  const eqData = [{ x: 'Start', y: s.start }];
+  closed.forEach(t => { eq += metrics(t).pnl; peak = Math.max(peak, eq);
+    maxDd = Math.min(maxDd, eq / peak - 1); eqData.push({ x: t.sellDate + ' ' + t.ticker, y: eq }); });
+
+  const set = (id, txt, cls) => { const e = document.getElementById(id);
+    e.textContent = txt; e.className = 'v ' + (cls || ''); };
+  set('kCap', eur(capital));
+  set('kPnl', eur(realized), realized >= 0 ? 'pos' : 'neg');
+  set('kUnreal', open.length ? eur(unreal) : '–', unreal >= 0 ? 'pos' : 'neg');
+  set('kWin', closed.length ? pct(wins.length / closed.length) : '–',
+      closed.length < 20 ? 'mut' : '');
+  set('kPf', sumLoss > 0 ? (sumWin / sumLoss).toFixed(2) : (sumWin > 0 ? '∞' : '–'));
+  set('kR', closed.length ? sumR.toFixed(1).replace('.', ',') + ' R' : '–', sumR >= 0 ? 'pos' : 'neg');
+  set('kDd', pct(maxDd), maxDd < -0.15 ? 'neg' : '');
+  set('kN', wins.length + ' / ' + closed.length + (closed.length && closed.length < 20 ? ' (noch Zufall)' : ''));
+
+  document.getElementById('goalTxt').textContent = eur(s.goal);
+  const prog = Math.max(0, Math.min(1, capital / s.goal));
+  document.getElementById('goalBar').style.width = Math.max(1, prog * 100) + '%';
+  document.getElementById('goalSub').textContent =
+    pct(prog) + ' erreicht · noch ' + eur(Math.max(0, s.goal - capital)) +
+    ' · nötiger Faktor ab hier: ' + (capital > 0 ? (s.goal / capital).toFixed(1) + '×' : '–');
+
+  // Offene Positionen
+  let h = '<tr><th>Ticker</th><th>Kauf</th><th>Stück</th><th>Einstand €</th><th>Stop €</th><th>Akt. Kurs €</th><th>Unreal. P&L</th><th>Tage</th><th></th></tr>';
+  if (!open.length) h += '<tr><td colspan="9" class="sub">Keine offenen Positionen.</td></tr>';
+  open.forEach(t => { const m = metrics(t);
+    const dayWarn = m.days >= 5 ? ' ⚠️' : '';
+    h += `<tr><td><b>${t.ticker}</b> <span class="tag t-open">offen</span></td>
+      <td>${t.buyDate}</td><td>${t.shares}</td><td>${t.buyPrice.toFixed(2)}</td>
+      <td>${t.stop != null ? t.stop.toFixed(2) : '–'}</td>
+      <td>${t.curPrice != null ? t.curPrice.toFixed(2) : '–'}</td>
+      <td class="${m.unreal >= 0 ? 'pos' : 'neg'}">${m.unreal != null ? eur(m.unreal) : '–'}</td>
+      <td>${m.days}${dayWarn}</td>
+      <td><button class="b-min" onclick="editTrade('${t.id}')">✏️</button>
+          <button class="b-min" onclick="delTrade('${t.id}')">🗑</button></td></tr>`; });
+  document.getElementById('tOpen').innerHTML = h;
+
+  // Abgeschlossene
+  h = '<tr><th>Ticker</th><th>Kauf</th><th>Verkauf</th><th>P&L €</th><th>P&L %</th><th>R</th><th>Tage</th><th>Notiz</th><th></th></tr>';
+  if (!closed.length) h += '<tr><td colspan="9" class="sub">Noch keine abgeschlossenen Trades.</td></tr>';
+  [...closed].reverse().forEach(t => { const m = metrics(t);
+    h += `<tr><td><b>${t.ticker}</b> <span class="tag ${m.pnl > 0 ? 't-win' : 't-loss'}">${m.pnl > 0 ? 'Gewinn' : 'Verlust'}</span></td>
+      <td>${t.buyDate}</td><td>${t.sellDate}</td>
+      <td class="${m.pnl >= 0 ? 'pos' : 'neg'}">${eur(m.pnl)}</td>
+      <td class="${m.pnl >= 0 ? 'pos' : 'neg'}">${pct(m.pnlPct)}</td>
+      <td>${m.r != null ? m.r.toFixed(2) : '–'}</td><td>${m.days}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${t.notes || ''}</td>
+      <td><button class="b-min" onclick="editTrade('${t.id}')">✏️</button>
+          <button class="b-min" onclick="delTrade('${t.id}')">🗑</button></td></tr>`; });
+  document.getElementById('tClosed').innerHTML = h;
+
+  // Chart
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { labels: eqData.map(p => p.x),
+      datasets: [{ data: eqData.map(p => p.y), borderColor: '#2563eb',
+        backgroundColor: '#2563eb18', fill: true, tension: .25, pointRadius: 3 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => v.toLocaleString('de-DE') + ' €' } },
+                x: { ticks: { maxTicksLimit: 6 } } } }
+  });
+  calc();
+}
+
+function saveTrade() {
+  const ticker = val('fTicker').toUpperCase();
+  const buyDate = val('fBuyDate');
+  const shares = num('fShares');
+  const buyPrice = num('fBuyPrice');
+  if (!ticker || !buyDate || !shares || !buyPrice) {
+    alert('Bitte mindestens Ticker, Kauf-Datum, Stück und Kaufkurs ausfüllen.'); return; }
+  const d = load();
+  const t = {
+    id: editingId || Date.now().toString(36),
+    ticker, buyDate, shares, buyPrice,
+    isin: val('fIsin'), fees: num('fFees') ?? 0, stop: num('fStop'),
+    score: num('fScore'), curPrice: num('fCur'),
+    sellDate: val('fSellDate') || null, sellPrice: num('fSellPrice'),
+    notes: val('fNotes'),
+  };
+  if (editingId) {
+    const i = d.trades.findIndex(x => x.id === editingId);
+    if (i >= 0) d.trades[i] = t;
+  } else d.trades.push(t);
+  persist(d); resetForm(); render();
+}
+
+function editTrade(id) {
+  const t = load().trades.find(x => x.id === id);
+  if (!t) return;
+  editingId = id;
+  const setv = (i, v) => document.getElementById(i).value = v ?? '';
+  setv('fTicker', t.ticker); setv('fIsin', t.isin); setv('fBuyDate', t.buyDate);
+  setv('fShares', t.shares); setv('fBuyPrice', t.buyPrice); setv('fFees', t.fees);
+  setv('fStop', t.stop); setv('fScore', t.score); setv('fCur', t.curPrice);
+  setv('fSellDate', t.sellDate); setv('fSellPrice', t.sellPrice); setv('fNotes', t.notes);
+  document.getElementById('formTitle').textContent = '✏️ Position bearbeiten: ' + t.ticker;
+  document.getElementById('saveBtn').textContent = 'Änderung speichern';
+  window.scrollTo({ top: document.getElementById('formTitle').offsetTop - 12, behavior: 'smooth' });
+}
+
+function delTrade(id) {
+  if (!confirm('Diesen Eintrag wirklich löschen?')) return;
+  const d = load();
+  d.trades = d.trades.filter(x => x.id !== id);
+  persist(d); if (editingId === id) resetForm(); render();
+}
+
+function resetForm() {
+  editingId = null;
+  ['fTicker','fIsin','fBuyDate','fShares','fBuyPrice','fStop','fScore','fCur','fSellDate','fSellPrice','fNotes']
+    .forEach(i => document.getElementById(i).value = '');
+  document.getElementById('fFees').value = 2;
+  document.getElementById('formTitle').textContent = '➕ Position eintragen';
+  document.getElementById('saveBtn').textContent = 'Speichern';
+}
+
+function saveSettings() {
+  const d = load();
+  d.settings = { start: num('sStart') ?? 2500, risk: num('sRisk') ?? 1, goal: num('sGoal') ?? 100000 };
+  persist(d); render();
+}
+
+function calc() {
+  const d = load(); const s = d.settings;
+  const closed = d.trades.filter(t => metrics(t).closed);
+  const capital = s.start + closed.reduce((a, t) => a + metrics(t).pnl, 0);
+  const entry = num('cEntry'), stop = num('cStop'), fees = num('cFees') ?? 2;
+  const out = document.getElementById('cOut');
+  if (!entry || !stop || entry <= stop) {
+    out.innerHTML = 'Einstieg + Stop (unter Einstieg) eingeben – Kapitalbasis: <b>' + eur(capital) + '</b>'; return; }
+  const budget = capital * s.risk / 100;
+  const rps = entry - stop;
+  const byRisk = Math.floor(budget / rps);
+  const byCap = Math.floor((capital - fees) / entry);
+  const n = Math.max(0, Math.min(byRisk, byCap));
+  const capped = byCap < byRisk;
+  out.innerHTML =
+    `→ <b>${n} Stück</b> kaufen (Positionswert ${eur(n * entry)})<br>` +
+    `Risiko-Budget ${eur(budget)} (${s.risk} % von ${eur(capital)}) · Risiko/Aktie ${eur(rps)} · ` +
+    `tatsächliches Risiko ${eur(n * rps + fees)}` +
+    (capped ? '<br>⚠️ Das Kapital (nicht das Risiko) begrenzt die Stückzahl – tatsächliches Risiko liegt unter deinem Budget.' : '') +
+    `<br>TP1 (+1 R): <b>${(entry + rps).toFixed(2)} €</b> → 50 % verkaufen, Stop auf Einstand · ` +
+    `TP2 (+2 R): <b>${(entry + 2 * rps).toFixed(2)} €</b> · ⏱ Zeit-Exit: Tag 5`;
+}
+
+function doExport() {
+  document.getElementById('io').value = JSON.stringify(load());
+  document.getElementById('io').select();
+  try { document.execCommand('copy'); } catch (e) {}
+}
+
+function doImport() {
+  try {
+    const d = JSON.parse(document.getElementById('io').value);
+    if (!d.settings || !Array.isArray(d.trades)) throw new Error('Format');
+    persist(d); render();
+    alert('Import erfolgreich: ' + d.trades.length + ' Einträge.');
+  } catch (e) { alert('Import fehlgeschlagen – bitte das komplette exportierte Datenpaket einfügen.'); }
+}
+
+render();
+</script>
+</body>
+</html>
