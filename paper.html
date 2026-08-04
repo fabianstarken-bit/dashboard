@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Paper-Trading">
+<title>StockPulse Paper-Trading</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+       background: #f4f6fa; color: #1a2233; padding: 12px; max-width: 780px;
+       margin: 0 auto; font-size: 16px; padding-bottom: 80px; }
+h1 { font-size: 1.25em; } h2 { font-size: 1.02em; margin-bottom: 10px; color: #26314a; }
+.sub { color: #6b7688; font-size: .82em; line-height: 1.45; }
+.card { background: #fff; border: 1px solid #e3e8f0; border-radius: 14px;
+        padding: 15px; margin: 12px 0; box-shadow: 0 1px 3px rgba(20,30,60,.05); }
+.tabs { display: flex; gap: 6px; position: sticky; top: 0; background: #f4f6fa;
+        padding: 8px 0; z-index: 10; }
+.tabs button { flex: 1; padding: 11px 4px; border-radius: 10px; background: #e9edf4;
+        color: #4a5568; font-weight: 600; font-size: .85em; border: 0; }
+.tabs button.on { background: #2563eb; color: #fff; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px,1fr)); gap: 8px; }
+.kpi { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; padding: 10px 11px; }
+.kpi .l { color: #6b7688; font-size: .68em; text-transform: uppercase; letter-spacing: .03em; }
+.kpi .v { font-size: 1.2em; font-weight: 700; margin-top: 2px; }
+.pos { color: #0a8a4a; } .neg { color: #d33; } .mut { color: #6b7688; }
+label { font-size: .76em; color: #4a5568; font-weight: 600; display: block; margin-bottom: 3px; }
+input, select, textarea { font: inherit; font-size: 16px; padding: 10px; border: 1px solid #cdd6e4;
+        border-radius: 9px; width: 100%; background: #fbfcfe; }
+input:focus, textarea:focus { outline: 2px solid #2563eb33; border-color: #2563eb; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap: 9px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; }
+button { font: inherit; border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 600; }
+.b-pri { background: #2563eb; color: #fff; width: 100%; margin-top: 12px; font-size: 1em; }
+.b-sec { background: #e9edf4; color: #26314a; }
+.b-sm { padding: 7px 11px; font-size: .82em; }
+.b-danger { background: #fde3e3; color: #b91c1c; }
+.b-ok { background: #d6f5e3; color: #067647; }
+.pos-card { border: 1px solid #e3e8f0; border-radius: 12px; padding: 13px; margin: 10px 0;
+        background: #fbfcfe; }
+.pos-head { display: flex; justify-content: space-between; align-items: baseline; }
+.pos-head b { font-size: 1.1em; }
+.lvl { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; margin: 9px 0;
+       font-size: .76em; text-align: center; }
+.lvl div { background: #eef2f8; border-radius: 7px; padding: 5px 2px; }
+.lvl .hit { background: #d6f5e3; font-weight: 700; }
+.lvl .bad { background: #fde3e3; font-weight: 700; }
+.lvl span { display: block; color: #6b7688; font-size: .85em; }
+.alert { border-radius: 9px; padding: 9px 11px; font-size: .84em; margin: 8px 0; }
+.a-red { background: #fde3e3; color: #991b1b; }
+.a-yel { background: #fff8e6; color: #92400e; }
+.a-grn { background: #d6f5e3; color: #065f46; }
+.a-blu { background: #eff6ff; color: #1e40af; }
+table { border-collapse: collapse; width: 100%; font-size: .82em; }
+th, td { padding: 7px 5px; text-align: right; border-bottom: 1px solid #edf0f6; }
+th { color: #6b7688; font-weight: 600; } td:first-child, th:first-child { text-align: left; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: .72em; font-weight: 700; }
+.t-win { background: #d6f5e3; color: #067647; } .t-loss { background: #fde3e3; color: #b91c1c; }
+.hide { display: none; }
+textarea { font-family: ui-monospace, monospace; font-size: 13px; min-height: 80px; }
+.bar { background: #e9edf4; border-radius: 8px; height: 12px; overflow: hidden; margin-top: 5px; }
+.bar > div { background: linear-gradient(90deg,#2563eb,#0a8a4a); height: 100%; }
+</style>
+</head>
+<body>
+
+<h1>📝 Paper-Trading</h1>
+<p class="sub">Üben ohne Geld. Jede Position wird wie echt geführt – inklusive Regel-Kontrolle.
+Daten bleiben auf diesem Gerät.</p>
+
+<div class="tabs">
+  <button id="tb-neu" class="on" onclick="tab('neu')">➕ Neu</button>
+  <button id="tb-offen" onclick="tab('offen')">📂 Offen</button>
+  <button id="tb-stats" onclick="tab('stats')">📊 Bilanz</button>
+  <button id="tb-set" onclick="tab('set')">⚙️</button>
+</div>
+
+<!-- ══════════ NEU ══════════ -->
+<div id="v-neu">
+  <div class="card">
+    <h2>Neue Papier-Position</h2>
+    <p class="sub">Werte aus dem Telegram-Alarm übernehmen (Entry/Stop). Alles Übrige rechnet das Tool.</p>
+    <div class="grid" style="margin-top:12px">
+      <div><label>Ticker *</label><input id="nTicker" placeholder="NVDA" autocapitalize="characters"></div>
+      <div><label>Einstiegskurs € *</label><input id="nEntry" type="number" inputmode="decimal" step="any" oninput="preview()"></div>
+      <div><label>Stop-Loss € *</label><input id="nStop" type="number" inputmode="decimal" step="any" oninput="preview()"></div>
+      <div><label>Phase (1–4)</label><input id="nPhase" type="number" inputmode="numeric" min="0" max="4"></div>
+      <div><label>Scanner-Score</label><input id="nScore" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div><label>Katalysator?</label>
+        <select id="nCat"><option value="">– unbekannt –</option><option>ja, frisch (&lt;48h)</option>
+        <option>ja, älter</option><option>keiner gefunden</option></select></div>
+    </div>
+    <div style="margin-top:9px"><label>Warum steige ich ein? (1 Satz)</label>
+      <input id="nWhy" placeholder="Phase 1, Akkumulation 2,4×, Squeeze"></div>
+    <div style="margin-top:9px"><label>Wie fühlt sich das an? (ehrlich!)</label>
+      <select id="nFeel"><option>ruhig, dem Plan folgend</option><option>leicht unsicher</option>
+      <option>aufgeregt / FOMO</option><option>zögerlich / zweifelnd</option></select></div>
+    <div id="nPrev"></div>
+    <button class="b-pri" onclick="addPos()">Position eröffnen</button>
+  </div>
+</div>
+
+<!-- ══════════ OFFEN ══════════ -->
+<div id="v-offen" class="hide">
+  <div class="card">
+    <h2>Offene Positionen <span id="oCount" class="sub"></span></h2>
+    <div id="oList"></div>
+  </div>
+</div>
+
+<!-- ══════════ STATS ══════════ -->
+<div id="v-stats" class="hide">
+  <div class="kpis">
+    <div class="kpi"><div class="l">Papier-Kapital</div><div class="v" id="sCap">–</div></div>
+    <div class="kpi"><div class="l">Summe R</div><div class="v" id="sR">–</div></div>
+    <div class="kpi"><div class="l">Trefferquote</div><div class="v" id="sWin">–</div></div>
+    <div class="kpi"><div class="l">Profit-Faktor</div><div class="v" id="sPf">–</div></div>
+    <div class="kpi"><div class="l">Ø Gewinn</div><div class="v pos" id="sAvgW">–</div></div>
+    <div class="kpi"><div class="l">Ø Verlust</div><div class="v neg" id="sAvgL">–</div></div>
+    <div class="kpi"><div class="l">Trades</div><div class="v" id="sN">–</div></div>
+    <div class="kpi"><div class="l">Disziplin</div><div class="v" id="sDisc">–</div></div>
+  </div>
+  <div class="card">
+    <h2>🎯 Disziplin – hältst du dich an deine Regeln?</h2>
+    <div id="discDetail"></div>
+    <p class="sub" style="margin-top:10px">Das ist die eigentliche Frage beim Üben: Nicht ob du Gewinn machst,
+    sondern ob du den Plan durchhältst. Ein System, das du nicht einhalten kannst, ist für dich das falsche System.</p>
+  </div>
+  <div class="card"><h2>Kapitalkurve</h2><div style="height:210px"><canvas id="chart"></canvas></div></div>
+  <div class="card"><h2>Abgeschlossene Trades</h2><div style="overflow-x:auto"><table id="cTbl"></table></div></div>
+  <div class="card"><h2>Auswertung nach Phase</h2><div style="overflow-x:auto"><table id="pTbl"></table></div>
+    <p class="sub" style="margin-top:8px">Zeigt, ob die Frühphasen-Logik bei dir aufgeht: Phase 1/2 sollten
+    besser abschneiden als Phase 3/4.</p></div>
+  <div class="card"><h2>Auswertung nach Gefühlslage</h2><div style="overflow-x:auto"><table id="fTbl"></table></div>
+    <p class="sub" style="margin-top:8px">Oft aufschlussreich: Trades aus FOMO laufen meist schlechter als
+    ruhige Plan-Trades.</p></div>
+</div>
+
+<!-- ══════════ SETTINGS ══════════ -->
+<div id="v-set" class="hide">
+  <div class="card">
+    <h2>Einstellungen</h2>
+    <div class="grid3">
+      <div><label>Startkapital €</label><input id="cStart" type="number" inputmode="decimal" onchange="saveSet()"></div>
+      <div><label>Risiko %</label><input id="cRisk" type="number" inputmode="decimal" step="any" onchange="saveSet()"></div>
+      <div><label>Max. Tage</label><input id="cDays" type="number" inputmode="numeric" onchange="saveSet()"></div>
+    </div>
+    <div class="grid" style="margin-top:9px">
+      <div><label>Max. offene Positionen</label><input id="cMaxPos" type="number" inputmode="numeric" onchange="saveSet()"></div>
+      <div><label>Gebühren € je Order</label><input id="cFee" type="number" inputmode="decimal" step="any" onchange="saveSet()"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Kurse automatisch holen (optional)</h2>
+    <p class="sub">Ohne Schlüssel trägst du die aktuellen Kurse von Hand ein – das funktioniert immer.
+    Mit einem kostenlosen Finnhub-Schlüssel (finnhub.io → Sign up → API Key) geht es per Knopfdruck.
+    Hinweis: Finnhub liefert nur US-Aktien.</p>
+    <div style="margin-top:9px"><label>Finnhub API-Key</label>
+      <input id="cKey" placeholder="optional" onchange="saveSet()"></div>
+  </div>
+  <div class="card">
+    <h2>💾 Sichern / Übertragen</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b-sec b-sm" onclick="doExport()">Daten anzeigen</button>
+      <button class="b-sec b-sm" onclick="doImport()">Importieren</button>
+      <button class="b-danger b-sm" onclick="wipe()">Alles löschen</button>
+    </div>
+    <textarea id="io" style="margin-top:9px" placeholder="Export: hier erscheint dein Datenpaket – kopieren und z.B. per Telegram an dich selbst schicken. Import: Paket hier einfügen und auf Importieren tippen."></textarea>
+  </div>
+</div>
+
+<script>
+const KEY = 'stockpulse-paper-v1';
+let chart = null;
+
+const DEF = { settings: { start: 2500, risk: 1, days: 5, maxPos: 2, fee: 1, key: '' },
+              open: [], closed: [] };
+
+function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY)) || {}); }
+                  catch (e) { return JSON.parse(JSON.stringify(DEF)); } }
+function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+const eur = v => (v == null || isNaN(v)) ? '–' : v.toLocaleString('de-DE',
+                 { style: 'currency', currency: 'EUR' });
+const n = id => { const x = parseFloat(document.getElementById(id).value); return isNaN(x) ? null : x; };
+const v = id => document.getElementById(id).value.trim();
+const days = (from, to) => Math.max(0, Math.round(((to ? new Date(to) : new Date()) - new Date(from)) / 864e5));
+// Handelstage grob: Kalendertage minus Wochenenden
+const tdays = (from, to) => { const d = days(from, to); return d - Math.floor(d / 7) * 2; };
+
+function tab(name) {
+  ['neu','offen','stats','set'].forEach(t => {
+    document.getElementById('v-' + t).classList.toggle('hide', t !== name);
+    document.getElementById('tb-' + t).classList.toggle('on', t === name);
+  });
+  if (name === 'offen') renderOpen();
+  if (name === 'stats') renderStats();
+  window.scrollTo(0, 0);
+}
+
+/* ─────────── Positionsvorschau + Regel-Check ─────────── */
+function preview() {
+  const d = load(), s = d.settings;
+  const cap = capital(d), e = n('nEntry'), st = n('nStop');
+  const box = document.getElementById('nPrev');
+  if (!e || !st) { box.innerHTML = ''; return; }
+  if (st >= e) { box.innerHTML = '<div class="alert a-red">⚠️ Der Stop muss <b>unter</b> dem Einstieg liegen.</div>'; return; }
+  const risk = e - st, budget = cap * s.risk / 100;
+  const byRisk = Math.floor(budget / risk), byCap = Math.floor((cap - s.fee * 2) / e);
+  const sh = Math.max(0, Math.min(byRisk, byCap));
+  const realRisk = sh * risk + s.fee * 2;
+  const stopPct = (st / e - 1) * 100;
+  let w = '';
+  if (stopPct < -6) w += `<div class="alert a-yel">⚠️ Stop ist ${stopPct.toFixed(1)} % entfernt – deine Regel sagt max. −6 %. Bei 5 Tagen Haltedauer ist das viel.</div>`;
+  if (sh === 0) w += '<div class="alert a-red">❌ Position nicht finanzierbar – Kurs zu hoch für dein Kapital.</div>';
+  if (byCap < byRisk && sh > 0) w += '<div class="alert a-blu">ℹ️ Das Kapital begrenzt die Stückzahl (nicht das Risiko) – dein echtes Risiko liegt unter dem Budget. Bei kleinem Depot normal.</div>';
+  if (d.open.length >= s.maxPos) w += `<div class="alert a-yel">⚠️ Du hast bereits ${d.open.length} offene Position(en). Deine Regel: max. ${s.maxPos}. Fokus schlägt Streuung bei kleinem Kapital.</div>`;
+  box.innerHTML = w + `<div class="alert a-grn">
+    <b>${sh} Stück</b> · Positionswert ${eur(sh * e)} · Risiko ${eur(realRisk)} (${(realRisk / cap * 100).toFixed(2)} % vom Kapital)<br>
+    TP1 ${eur(e + risk)} (+1R, halb raus) · TP2 ${eur(e + 2 * risk)} (+2R) · Zeit-Exit nach ${s.days} Handelstagen</div>`;
+}
+
+function addPos() {
+  const d = load(), s = d.settings;
+  const t = v('nTicker').toUpperCase(), e = n('nEntry'), st = n('nStop');
+  if (!t || !e || !st || st >= e) { alert('Ticker, Einstieg und Stop (unter Einstieg) sind nötig.'); return; }
+  const cap = capital(d), risk = e - st;
+  const sh = Math.max(0, Math.min(Math.floor(cap * s.risk / 100 / risk), Math.floor((cap - s.fee * 2) / e)));
+  if (!sh) { alert('Position nicht finanzierbar.'); return; }
+  d.open.push({ id: Date.now().toString(36), t, entry: e, stop: st, stopOrig: st,
+    shares: sh, tp1: e + risk, tp2: e + 2 * risk, opened: new Date().toISOString().slice(0, 10),
+    cur: e, half: false, phase: n('nPhase'), score: n('nScore'), cat: v('nCat'),
+    why: v('nWhy'), feel: v('nFeel'), moved: false });
+  save(d);
+  ['nTicker','nEntry','nStop','nPhase','nScore','nWhy'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('nPrev').innerHTML = '';
+  tab('offen');
+}
+
+const capital = d => d.settings.start + d.closed.reduce((a, c) => a + c.pnl, 0);
+
+/* ─────────── Offene Positionen ─────────── */
+function renderOpen() {
+  const d = load(), s = d.settings;
+  document.getElementById('oCount').textContent = `(${d.open.length}/${s.maxPos})`;
+  const box = document.getElementById('oList');
+  if (!d.open.length) {
+    box.innerHTML = '<p class="sub">Keine offenen Positionen. Unter „Neu" kannst du eine eröffnen.</p>';
+    return;
+  }
+  const hasKey = !!s.key;
+  box.innerHTML = d.open.map(p => {
+    const td = tdays(p.opened), pnl = p.shares * (p.cur - p.entry) - s.fee,
+          r = (p.cur - p.entry) / (p.entry - p.stopOrig);
+    let al = '';
+    if (p.cur <= p.stop) al += '<div class="alert a-red">🛑 <b>STOP ERREICHT</b> – im Echtfall wärst du raus. Jetzt schließen.</div>';
+    else if (p.cur >= p.tp2) al += '<div class="alert a-grn">🎯 <b>TP2 erreicht</b> – Rest verkaufen.</div>';
+    else if (p.cur >= p.tp1 && !p.half) al += '<div class="alert a-grn">🎯 <b>TP1 erreicht</b> – halbe Position verkaufen und Stop auf Einstand ziehen.</div>';
+    if (td >= s.days) al += `<div class="alert a-yel">⏱ <b>Tag ${td} – Zeit-Exit!</b> Deine Regel: nach ${s.days} Handelstagen raus, egal wo der Kurs steht.</div>`;
+    else if (td === s.days - 1) al += `<div class="alert a-blu">⏳ Tag ${td} – morgen greift der Zeit-Exit.</div>`;
+    const lvl = (lab, val, cls) => `<div class="${cls}"><span>${lab}</span>${eur(val)}</div>`;
+    return `<div class="pos-card">
+      <div class="pos-head"><b>${p.t}</b><span class="${pnl >= 0 ? 'pos' : 'neg'}">${eur(pnl)} · ${r.toFixed(2)}R</span></div>
+      <div class="sub">${p.shares} Stück · seit ${p.opened} (Tag ${td})${p.phase ? ' · Phase ' + p.phase : ''}${p.score ? ' · Score ' + p.score : ''}
+        ${p.why ? '<br>„' + p.why + '"' : ''}</div>
+      <div class="lvl">
+        ${lvl('Stop', p.stop, p.cur <= p.stop ? 'bad' : '')}
+        ${lvl('Einstieg', p.entry, '')}
+        ${lvl('TP1', p.tp1, p.cur >= p.tp1 ? 'hit' : '')}
+        ${lvl('TP2', p.tp2, p.cur >= p.tp2 ? 'hit' : '')}
+      </div>
+      ${al}
+      <div class="grid" style="margin-top:8px">
+        <div><label>Aktueller Kurs €</label>
+          <input type="number" inputmode="decimal" step="any" value="${p.cur}"
+                 onchange="setCur('${p.id}',this.value)"></div>
+        <div><label>Stop anpassen €</label>
+          <input type="number" inputmode="decimal" step="any" value="${p.stop}"
+                 onchange="setStop('${p.id}',this.value)"></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+        ${hasKey ? `<button class="b-sec b-sm" onclick="quote('${p.id}')">🔄 Kurs holen</button>` : ''}
+        <button class="b-ok b-sm" onclick="close_('${p.id}','Take-Profit')">Mit Gewinn schließen</button>
+        <button class="b-danger b-sm" onclick="close_('${p.id}','Stop-Loss')">Ausgestoppt</button>
+        <button class="b-sec b-sm" onclick="close_('${p.id}','Zeit-Exit')">Zeit-Exit</button>
+        <button class="b-sec b-sm" onclick="del('${p.id}')">🗑</button>
+      </div></div>`;
+  }).join('');
+}
+
+function setCur(id, val) { const d = load(), p = d.open.find(x => x.id === id);
+  if (p) { p.cur = parseFloat(val) || p.cur; save(d); renderOpen(); } }
+
+function setStop(id, val) {
+  const d = load(), p = d.open.find(x => x.id === id), nv = parseFloat(val);
+  if (!p || isNaN(nv)) return;
+  if (nv < p.stop) {
+    if (!confirm('Du ziehst den Stop NACH UNTEN. Das ist die häufigste Ursache großer Verluste – ' +
+                 'ein Verlust wird dadurch nicht kleiner, nur später. Trotzdem tun?')) { renderOpen(); return; }
+    p.moved = true;
+  }
+  p.stop = nv; save(d); renderOpen();
+}
+
+async function quote(id) {
+  const d = load(), p = d.open.find(x => x.id === id);
+  if (!p || !d.settings.key) return;
+  try {
+    const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(p.t)}&token=${d.settings.key}`);
+    const j = await r.json();
+    if (j.c) { p.cur = j.c; save(d); renderOpen(); }
+    else alert('Kein Kurs erhalten (Finnhub deckt nur US-Aktien ab). Bitte manuell eintragen.');
+  } catch (e) { alert('Kursabruf fehlgeschlagen – bitte manuell eintragen.'); }
+}
+
+function close_(id, reason) {
+  const d = load(), s = d.settings, i = d.open.findIndex(x => x.id === id);
+  if (i < 0) return;
+  const p = d.open[i];
+  const px = parseFloat(prompt('Zu welchem Kurs geschlossen? (€)', p.cur));
+  if (isNaN(px)) return;
+  const pnl = p.shares * (px - p.entry) - s.fee * 2;
+  const riskEur = p.shares * (p.entry - p.stopOrig);
+  const td = tdays(p.opened);
+  d.closed.push({ ...p, closed: new Date().toISOString().slice(0, 10), exit: px, reason,
+    pnl, pnlPct: (px / p.entry - 1) * 100, r: riskEur > 0 ? pnl / riskEur : 0, held: td,
+    okRisk: riskEur <= s.start * s.risk / 100 * 1.35, okTime: td <= s.days, okStop: !p.moved });
+  d.open.splice(i, 1); save(d); renderOpen();
+}
+
+function del(id) { if (!confirm('Position verwerfen (ohne Wertung)?')) return;
+  const d = load(); d.open = d.open.filter(x => x.id !== id); save(d); renderOpen(); }
+
+/* ─────────── Statistik ─────────── */
+function renderStats() {
+  const d = load(), s = d.settings, C = d.closed;
+  const cap = capital(d);
+  const wins = C.filter(c => c.pnl > 0), loss = C.filter(c => c.pnl <= 0);
+  const sw = wins.reduce((a, c) => a + c.pnl, 0), sl = -loss.reduce((a, c) => a + c.pnl, 0);
+  const sumR = C.reduce((a, c) => a + c.r, 0);
+  const set = (id, t, cls) => { const e = document.getElementById(id); e.textContent = t;
+                                e.className = 'v ' + (cls || ''); };
+  set('sCap', eur(cap), cap >= s.start ? 'pos' : 'neg');
+  set('sR', C.length ? sumR.toFixed(1) + ' R' : '–', sumR >= 0 ? 'pos' : 'neg');
+  set('sWin', C.length ? (wins.length / C.length * 100).toFixed(0) + ' %' : '–', C.length < 15 ? 'mut' : '');
+  set('sPf', sl > 0 ? (sw / sl).toFixed(2) : (sw > 0 ? '∞' : '–'));
+  set('sAvgW', wins.length ? eur(sw / wins.length) : '–', 'pos');
+  set('sAvgL', loss.length ? eur(-sl / loss.length) : '–', 'neg');
+  set('sN', C.length + (C.length && C.length < 15 ? ' (Zufall)' : ''));
+
+  // Disziplin
+  const checks = [
+    ['Risiko ≤ 1 % eingehalten', C.filter(c => c.okRisk).length],
+    ['Zeit-Exit eingehalten', C.filter(c => c.okTime).length],
+    ['Stop nie nach unten verschoben', C.filter(c => c.okStop).length],
+  ];
+  const totalOk = checks.reduce((a, c) => a + c[1], 0);
+  const disc = C.length ? totalOk / (C.length * checks.length) * 100 : null;
+  set('sDisc', disc == null ? '–' : disc.toFixed(0) + ' %',
+      disc == null ? '' : (disc >= 90 ? 'pos' : disc >= 70 ? '' : 'neg'));
+  document.getElementById('discDetail').innerHTML = !C.length
+    ? '<p class="sub">Noch keine abgeschlossenen Trades.</p>'
+    : checks.map(([lab, ok]) => {
+        const p = ok / C.length * 100;
+        return `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:.88em">
+          <span>${lab}</span><b class="${p >= 90 ? 'pos' : p >= 70 ? '' : 'neg'}">${ok}/${C.length}</b></div>
+          <div class="bar"><div style="width:${p}%"></div></div></div>`; }).join('')
+      + (disc < 70 ? '<div class="alert a-yel">⚠️ Unter 70 % Regeltreue. Bevor du echtes Geld einsetzt: Entweder die Regeln konsequenter einhalten – oder ehrlich prüfen, ob diese Regeln zu dir passen und angepasst werden müssen.</div>' : '');
+
+  // Equity
+  let eq = s.start; const pts = [{ x: 'Start', y: s.start }];
+  [...C].sort((a, b) => a.closed.localeCompare(b.closed))
+        .forEach(c => { eq += c.pnl; pts.push({ x: c.closed + ' ' + c.t, y: eq }); });
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'line', data: { labels: pts.map(p => p.x), datasets: [{ data: pts.map(p => p.y),
+      borderColor: '#2563eb', backgroundColor: '#2563eb18', fill: true, tension: .25, pointRadius: 3 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: x => x.toLocaleString('de-DE') + ' €' } },
+                x: { ticks: { maxTicksLimit: 5 } } } } });
+
+  // Tabellen
+  document.getElementById('cTbl').innerHTML =
+    '<tr><th>Ticker</th><th>Zu</th><th>Grund</th><th>P&L</th><th>R</th><th>Tage</th></tr>' +
+    ([...C].reverse().map(c => `<tr><td><b>${c.t}</b> <span class="tag ${c.pnl > 0 ? 't-win' : 't-loss'}">${c.pnl > 0 ? '+' : '−'}</span></td>
+      <td>${c.closed.slice(5)}</td><td style="font-size:.9em">${c.reason}</td>
+      <td class="${c.pnl >= 0 ? 'pos' : 'neg'}">${eur(c.pnl)}</td><td>${c.r.toFixed(2)}</td><td>${c.held}</td></tr>`).join('')
+     || '<tr><td colspan="6" class="sub">Noch keine.</td></tr>');
+
+  const groupTbl = (keyFn, label) => {
+    const g = {};
+    C.forEach(c => { const k = keyFn(c) || '–'; (g[k] = g[k] || []).push(c); });
+    const rows = Object.entries(g).sort().map(([k, arr]) => {
+      const w = arr.filter(c => c.pnl > 0).length, r = arr.reduce((a, c) => a + c.r, 0);
+      return `<tr><td>${k}</td><td>${arr.length}</td><td>${(w / arr.length * 100).toFixed(0)} %</td>
+        <td class="${r >= 0 ? 'pos' : 'neg'}">${r.toFixed(1)} R</td></tr>`; }).join('');
+    return `<tr><th>${label}</th><th>Trades</th><th>Quote</th><th>Σ R</th></tr>` +
+           (rows || '<tr><td colspan="4" class="sub">Noch keine Daten.</td></tr>');
+  };
+  document.getElementById('pTbl').innerHTML = groupTbl(c => c.phase ? 'Phase ' + c.phase : null, 'Phase');
+  document.getElementById('fTbl').innerHTML = groupTbl(c => c.feel, 'Gefühl beim Einstieg');
+}
+
+/* ─────────── Settings / IO ─────────── */
+function saveSet() {
+  const d = load();
+  d.settings = { start: n('cStart') ?? 2500, risk: n('cRisk') ?? 1, days: n('cDays') ?? 5,
+                 maxPos: n('cMaxPos') ?? 2, fee: n('cFee') ?? 1, key: v('cKey') };
+  save(d);
+}
+function fillSet() { const s = load().settings;
+  document.getElementById('cStart').value = s.start; document.getElementById('cRisk').value = s.risk;
+  document.getElementById('cDays').value = s.days; document.getElementById('cMaxPos').value = s.maxPos;
+  document.getElementById('cFee').value = s.fee; document.getElementById('cKey').value = s.key || ''; }
+function doExport() { const el = document.getElementById('io');
+  el.value = JSON.stringify(load()); el.select(); try { document.execCommand('copy'); } catch (e) {} }
+function doImport() { try { const d = JSON.parse(document.getElementById('io').value);
+    if (!d.settings || !Array.isArray(d.open)) throw 0; save(d); fillSet();
+    alert(`Import ok: ${d.open.length} offen, ${d.closed.length} abgeschlossen.`); tab('offen');
+  } catch (e) { alert('Import fehlgeschlagen – bitte das komplette Datenpaket einfügen.'); } }
+function wipe() { if (confirm('Wirklich ALLE Papier-Daten löschen?')) { localStorage.removeItem(KEY); fillSet(); tab('neu'); } }
+
+fillSet();
+</script>
+</body>
+</html>
